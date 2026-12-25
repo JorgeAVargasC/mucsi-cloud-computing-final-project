@@ -47,7 +47,7 @@ HYBRID_API_NAME = f"{PREFIX}-api-hybrid"
 # Los nombres de bucket son únicos en todo AWS: el ID de cuenta evita colisiones.
 UPLOADS_BUCKET = f"{PREFIX}-uploads-{ACCOUNT_ID}"
 WEB_BUCKET = f"{PREFIX}-web-{ACCOUNT_ID}"
-WEB_URL = f"https://{WEB_BUCKET}.s3-website-{REGION}.amazonaws.com"
+WEB_URL = f"http://{WEB_BUCKET}.s3-website-{REGION}.amazonaws.com"
 
 DATA_CSV = ROOT / "data" / "inventory.csv"
 FRONTEND_DIR = ROOT / "frontend"
