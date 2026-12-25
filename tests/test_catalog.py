@@ -1,0 +1,57 @@
+from decimal import Decimal
+
+import pytest
+
+import catalog
+
+PRODUCT = {"store": "madrid", "item": "webcam", "count": 5, "price": 49.9}
+ORDER = {"store": "madrid", "item": "webcam", "quantity": 2}
+
+
+def test_unknown_item_gets_default_price():
+    assert catalog.price_for("laptop") == catalog.PRICES["laptop"]
+    assert catalog.price_for("projector") == catalog.DEFAULT_PRICE
+
+
+def test_valid_product_is_accepted():
+    product = catalog.validate_new_product(PRODUCT)
+    assert product == {**PRODUCT, "price": Decimal("49.9")}
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"store": " "},
+        {"item": None},
+        {"count": -1},
+        {"count": 1.5},
+        {"count": "5"},
+        {"count": True},
+        {"price": -0.01},
+        {"price": "10"},
+        {"price": float("nan")},
+    ],
+)
+def test_invalid_product_is_rejected(change):
+    with pytest.raises(catalog.Invalid):
+        catalog.validate_new_product({**PRODUCT, **change})
+
+
+def test_patch_keeps_only_sent_fields():
+    assert catalog.validate_patch({"count": 0}) == {"count": 0}
+
+
+@pytest.mark.parametrize("body", [{}, {"store": "paris"}, {"count": -1}, {"price": None}])
+def test_invalid_patch_is_rejected(body):
+    with pytest.raises(catalog.Invalid):
+        catalog.validate_patch(body)
+
+
+def test_valid_order_is_accepted():
+    assert catalog.validate_order(ORDER) == ORDER
+
+
+@pytest.mark.parametrize("quantity", [0, -1, 1.5, None])
+def test_invalid_quantity_is_rejected(quantity):
+    with pytest.raises(catalog.Invalid):
+        catalog.validate_order({**ORDER, "quantity": quantity})
