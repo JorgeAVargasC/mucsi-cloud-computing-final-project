@@ -55,3 +55,30 @@ def test_valid_order_is_accepted():
 def test_invalid_quantity_is_rejected(quantity):
     with pytest.raises(catalog.Invalid):
         catalog.validate_order({**ORDER, "quantity": quantity})
+
+
+def test_list_products_returns_all_sorted(inventory):
+    products = catalog.list_products(inventory)
+    assert [(p["store"], p["item"]) for p in products] == [
+        ("madrid", "laptop"),
+        ("madrid", "webcam"),
+        ("paris", "laptop"),
+    ]
+
+
+def test_list_products_filters_by_store(inventory):
+    assert [p["store"] for p in catalog.list_products(inventory, "paris")] == ["paris"]
+    assert catalog.list_products(inventory, "rome") == []
+
+
+def test_list_stores_has_no_duplicates(inventory):
+    assert catalog.list_stores(inventory) == ["madrid", "paris"]
+
+
+def test_get_product(inventory):
+    assert catalog.get_product(inventory, "madrid", "webcam")["count"] == 5
+
+
+def test_get_missing_product(inventory):
+    with pytest.raises(catalog.NotFound):
+        catalog.get_product(inventory, "madrid", "tablet")

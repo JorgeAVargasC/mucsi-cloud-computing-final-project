@@ -1,5 +1,7 @@
 from decimal import Decimal
 
+from boto3.dynamodb.conditions import Key
+
 PRICES = {
     "laptop": Decimal("900"),
     "mouse": Decimal("20"),
@@ -56,6 +58,35 @@ def validate_order(body: dict) -> dict:
         "item": _text(body, "item"),
         "quantity": _integer(body, "quantity", minimum=1),
     }
+
+
+def list_products(table, store: str | None = None) -> list[dict]:
+    if store:
+        products = _read_all(table.query, KeyConditionExpression=Key("store").eq(store))
+    else:
+        products = _read_all(table.scan)
+    return sorted(products, key=lambda product: (product["store"], product["item"]))
+
+
+def list_stores(table) -> list[str]:
+    return sorted({product["store"] for product in list_products(table)})
+
+
+def get_product(table, store: str, item: str) -> dict:
+    product = table.get_item(Key={"store": store, "item": item}).get("Item")
+    if not product:
+        raise NotFound("product not found")
+    return product
+
+
+# DynamoDB devuelve como máximo 1 MB por llamada; LastEvaluatedKey indica que hay más.
+def _read_all(read, **params) -> list[dict]:
+    page = read(**params)
+    records = page["Items"]
+    while "LastEvaluatedKey" in page:
+        page = read(**params, ExclusiveStartKey=page["LastEvaluatedKey"])
+        records += page["Items"]
+    return records
 
 
 def _text(body: dict, field: str) -> str:
