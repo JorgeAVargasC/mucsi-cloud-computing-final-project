@@ -23,3 +23,7 @@ def ensure_table(name: str, partition_key: str, sort_key: str | None = None, str
         pass
     client.get_waiter("table_exists").wait(TableName=name, WaiterConfig={"Delay": 3, "MaxAttempts": 40})
     return client.describe_table(TableName=name)["Table"]
+
+
+def is_empty(name: str) -> bool:
+    return client.scan(TableName=name, Limit=1)["Count"] == 0
