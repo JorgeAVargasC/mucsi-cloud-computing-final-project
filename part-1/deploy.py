@@ -53,6 +53,10 @@ def main() -> None:
     apigateway.connect_lambda(api["ApiId"], api_function_arn, config.CATALOG_ROUTES + config.ORDER_ROUTES)
     print(f"API: {api['ApiEndpoint']}")
 
+    s3.ensure_website(config.WEB_BUCKET)
+    s3.publish_web(config.WEB_BUCKET, api["ApiEndpoint"])
+    print(f"Web: {config.WEB_URL}")
+
 
 if __name__ == "__main__":
     main()
