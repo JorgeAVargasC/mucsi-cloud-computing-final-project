@@ -38,3 +38,16 @@ def ensure_function(name: str, files: list[Path], env: dict) -> str:
         client.update_function_configuration(**settings)
         client.get_waiter("function_updated_v2").wait(FunctionName=name)
     return client.get_function(FunctionName=name)["Configuration"]["FunctionArn"]
+
+
+def allow_invoke(function: str, statement_id: str, principal: str, source_arn: str) -> None:
+    try:
+        client.add_permission(
+            FunctionName=function,
+            StatementId=statement_id,
+            Action="lambda:InvokeFunction",
+            Principal=principal,
+            SourceArn=source_arn,
+        )
+    except client.exceptions.ResourceConflictException:
+        pass

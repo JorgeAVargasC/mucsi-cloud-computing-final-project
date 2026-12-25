@@ -44,6 +44,17 @@ NOTIFY_LOW_STOCK_FUNCTION = f"{PREFIX}-notify-low-stock"
 API_NAME = f"{PREFIX}-api"
 HYBRID_API_NAME = f"{PREFIX}-api-hybrid"
 
+CATALOG_ROUTES = [
+    "GET /health",
+    "GET /stores",
+    "GET /products",
+    "POST /products",
+    "GET /products/{store}/{item}",
+    "PATCH /products/{store}/{item}",
+    "DELETE /products/{store}/{item}",
+]
+ORDER_ROUTES = ["GET /orders", "POST /orders"]
+
 # Los nombres de bucket son únicos en todo AWS: el ID de cuenta evita colisiones.
 UPLOADS_BUCKET = f"{PREFIX}-uploads-{ACCOUNT_ID}"
 WEB_BUCKET = f"{PREFIX}-web-{ACCOUNT_ID}"

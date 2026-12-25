@@ -1,0 +1,46 @@
+import config
+from infra import lambdas
+
+client = config.session.client("apigatewayv2")
+
+
+def ensure_api(name: str) -> dict:
+    cors = {
+        "AllowOrigins": [config.WEB_URL],
+        "AllowMethods": ["GET", "POST", "PATCH", "DELETE"],
+        "AllowHeaders": ["content-type"],
+    }
+    apis = client.get_apis(MaxResults="100")["Items"]
+    api = next((api for api in apis if api["Name"] == name), None)
+    if api:
+        client.update_api(ApiId=api["ApiId"], CorsConfiguration=cors)
+        return api
+    api = client.create_api(Name=name, ProtocolType="HTTP", CorsConfiguration=cors, Tags=config.TAGS)
+    client.create_stage(ApiId=api["ApiId"], StageName="$default", AutoDeploy=True)
+    return api
+
+
+def connect_lambda(api_id: str, function_arn: str, routes: list[str]) -> None:
+    integrations = client.get_integrations(ApiId=api_id, MaxResults="100")["Items"]
+    integration = next((i for i in integrations if i.get("IntegrationUri") == function_arn), None)
+    if integration is None:
+        integration = client.create_integration(
+            ApiId=api_id,
+            IntegrationType="AWS_PROXY",
+            IntegrationUri=function_arn,
+            PayloadFormatVersion="2.0",
+        )
+    ensure_routes(api_id, integration["IntegrationId"], routes)
+    lambdas.allow_invoke(
+        function_arn,
+        statement_id=f"api-{api_id}",
+        principal="apigateway.amazonaws.com",
+        source_arn=f"arn:aws:execute-api:{config.REGION}:{config.ACCOUNT_ID}:{api_id}/*/*",
+    )
+
+
+def ensure_routes(api_id: str, integration_id: str, routes: list[str]) -> None:
+    existing = {route["RouteKey"] for route in client.get_routes(ApiId=api_id, MaxResults="100")["Items"]}
+    for route in routes:
+        if route not in existing:
+            client.create_route(ApiId=api_id, RouteKey=route, Target=f"integrations/{integration_id}")
