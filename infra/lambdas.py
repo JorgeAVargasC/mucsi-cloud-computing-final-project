@@ -27,16 +27,14 @@ def ensure_function(name: str, files: list[Path], env: dict) -> str:
         "MemorySize": 256,
         "Environment": {"Variables": env},
     }
-    try:
-        client.get_function(FunctionName=name)
-    except client.exceptions.ResourceNotFoundException:
-        client.create_function(**settings, Code={"ZipFile": code}, Tags=config.TAGS)
-        client.get_waiter("function_active_v2").wait(FunctionName=name)
-    else:
+    if function_exists(name):
         client.update_function_code(FunctionName=name, ZipFile=code)
         client.get_waiter("function_updated_v2").wait(FunctionName=name)
         client.update_function_configuration(**settings)
         client.get_waiter("function_updated_v2").wait(FunctionName=name)
+    else:
+        client.create_function(**settings, Code={"ZipFile": code}, Tags=config.TAGS)
+        client.get_waiter("function_active_v2").wait(FunctionName=name)
     return client.get_function(FunctionName=name)["Configuration"]["FunctionArn"]
 
 
@@ -62,3 +60,18 @@ def ensure_stream_trigger(function: str, stream_arn: str) -> None:
             StartingPosition="TRIM_HORIZON",
             MaximumRetryAttempts=3,
         )
+
+
+def function_exists(name: str) -> bool:
+    try:
+        client.get_function(FunctionName=name)
+    except client.exceptions.ResourceNotFoundException:
+        return False
+    return True
+
+
+# Borrar la función no borra sus disparadores de DynamoDB Streams.
+def delete_function(name: str) -> None:
+    for trigger in client.list_event_source_mappings(FunctionName=name)["EventSourceMappings"]:
+        client.delete_event_source_mapping(UUID=trigger["UUID"])
+    client.delete_function(FunctionName=name)

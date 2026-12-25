@@ -4,14 +4,18 @@ from infra import lambdas
 client = config.session.client("apigatewayv2")
 
 
+def find_api(name: str) -> dict | None:
+    apis = client.get_apis(MaxResults="100")["Items"]
+    return next((api for api in apis if api["Name"] == name), None)
+
+
 def ensure_api(name: str) -> dict:
     cors = {
         "AllowOrigins": [config.WEB_URL],
         "AllowMethods": ["GET", "POST", "PATCH", "DELETE"],
         "AllowHeaders": ["content-type"],
     }
-    apis = client.get_apis(MaxResults="100")["Items"]
-    api = next((api for api in apis if api["Name"] == name), None)
+    api = find_api(name)
     if api:
         client.update_api(ApiId=api["ApiId"], CorsConfiguration=cors)
         return api
@@ -44,3 +48,7 @@ def ensure_routes(api_id: str, integration_id: str, routes: list[str]) -> None:
     for route in routes:
         if route not in existing:
             client.create_route(ApiId=api_id, RouteKey=route, Target=f"integrations/{integration_id}")
+
+
+def delete_api(name: str) -> None:
+    client.delete_api(ApiId=find_api(name)["ApiId"])

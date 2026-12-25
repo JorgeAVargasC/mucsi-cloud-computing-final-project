@@ -27,3 +27,16 @@ def ensure_table(name: str, partition_key: str, sort_key: str | None = None, str
 
 def is_empty(name: str) -> bool:
     return client.scan(TableName=name, Limit=1)["Count"] == 0
+
+
+def table_exists(name: str) -> bool:
+    try:
+        client.describe_table(TableName=name)
+    except client.exceptions.ResourceNotFoundException:
+        return False
+    return True
+
+
+def delete_table(name: str) -> None:
+    client.delete_table(TableName=name)
+    client.get_waiter("table_not_exists").wait(TableName=name, WaiterConfig={"Delay": 3, "MaxAttempts": 40})

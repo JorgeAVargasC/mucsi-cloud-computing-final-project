@@ -17,3 +17,19 @@ def ensure_email_subscription(topic_arn: str, email: str) -> None:
         print("SNS subscription pending: confirm it from your inbox")
     else:
         print("SNS subscription confirmed")
+
+
+def topic_arn(name: str) -> str:
+    return f"arn:aws:sns:{config.REGION}:{config.ACCOUNT_ID}:{name}"
+
+
+def topic_exists(name: str) -> bool:
+    try:
+        client.get_topic_attributes(TopicArn=topic_arn(name))
+    except client.exceptions.NotFoundException:
+        return False
+    return True
+
+
+def delete_topic(name: str) -> None:
+    client.delete_topic(TopicArn=topic_arn(name))

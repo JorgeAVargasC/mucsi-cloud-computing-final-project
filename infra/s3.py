@@ -74,3 +74,13 @@ def put_web_file(bucket: str, name: str, content: bytes, content_type: str) -> N
         ContentType=content_type,
         CacheControl="no-cache",
     )
+
+
+def bucket_exists(name: str) -> bool:
+    return name in [bucket["Name"] for bucket in client.list_buckets()["Buckets"]]
+
+
+# S3 solo permite borrar buckets vacíos.
+def delete_bucket(name: str) -> None:
+    config.session.resource("s3").Bucket(name).objects.all().delete()
+    client.delete_bucket(Bucket=name)
