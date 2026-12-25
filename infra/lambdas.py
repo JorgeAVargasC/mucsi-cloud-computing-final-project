@@ -1,0 +1,40 @@
+import io
+import zipfile
+from pathlib import Path
+
+import config
+
+client = config.session.client("lambda")
+
+
+def build_zip(files: list[Path]) -> bytes:
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for file in files:
+            archive.write(file, file.name)
+    return buffer.getvalue()
+
+
+# El primer archivo de la lista contiene el handler.
+def ensure_function(name: str, files: list[Path], env: dict) -> str:
+    code = build_zip(files)
+    settings = {
+        "FunctionName": name,
+        "Runtime": "python3.13",
+        "Handler": f"{files[0].stem}.lambda_handler",
+        "Role": config.LAB_ROLE_ARN,
+        "Timeout": 15,
+        "MemorySize": 256,
+        "Environment": {"Variables": env},
+    }
+    try:
+        client.get_function(FunctionName=name)
+    except client.exceptions.ResourceNotFoundException:
+        client.create_function(**settings, Code={"ZipFile": code}, Tags=config.TAGS)
+        client.get_waiter("function_active_v2").wait(FunctionName=name)
+    else:
+        client.update_function_code(FunctionName=name, ZipFile=code)
+        client.get_waiter("function_updated_v2").wait(FunctionName=name)
+        client.update_function_configuration(**settings)
+        client.get_waiter("function_updated_v2").wait(FunctionName=name)
+    return client.get_function(FunctionName=name)["Configuration"]["FunctionArn"]
