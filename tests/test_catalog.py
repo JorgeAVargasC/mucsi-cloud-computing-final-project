@@ -111,3 +111,33 @@ def test_delete_product(inventory):
     catalog.delete_product(inventory, "madrid", "webcam")
     with pytest.raises(catalog.NotFound):
         catalog.delete_product(inventory, "madrid", "webcam")
+
+
+def test_order_reduces_stock_and_is_saved(inventory, orders):
+    order = catalog.create_order(inventory, orders, ORDER)
+    assert order["total"] == Decimal("99.8")
+    assert catalog.get_product(inventory, "madrid", "webcam")["count"] == 3
+    assert catalog.list_orders(orders) == [order]
+
+
+def test_order_can_use_all_the_stock(inventory, orders):
+    catalog.create_order(inventory, orders, {**ORDER, "quantity": 5})
+    assert catalog.get_product(inventory, "madrid", "webcam")["count"] == 0
+
+
+def test_order_without_stock_changes_nothing(inventory, orders):
+    with pytest.raises(catalog.Conflict):
+        catalog.create_order(inventory, orders, {**ORDER, "quantity": 6})
+    assert catalog.get_product(inventory, "madrid", "webcam")["count"] == 5
+    assert catalog.list_orders(orders) == []
+
+
+def test_order_for_missing_product(inventory, orders):
+    with pytest.raises(catalog.NotFound):
+        catalog.create_order(inventory, orders, {**ORDER, "item": "tablet"})
+
+
+def test_orders_are_listed_newest_first(orders):
+    for order_id, created_at in [("a", "2026-01-01"), ("b", "2026-01-03"), ("c", "2026-01-02")]:
+        orders.put_item(Item={"order_id": order_id, "created_at": created_at})
+    assert [order["order_id"] for order in catalog.list_orders(orders)] == ["b", "c", "a"]

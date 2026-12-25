@@ -1,4 +1,6 @@
+from datetime import datetime, timezone
 from decimal import Decimal
+from uuid import uuid4
 
 from boto3.dynamodb.conditions import Attr, Key
 
@@ -110,6 +112,40 @@ def delete_product(table, store: str, item: str) -> dict:
     if "Attributes" not in response:
         raise NotFound("product not found")
     return response["Attributes"]
+
+
+def create_order(inventory, orders, body: dict) -> dict:
+    order = validate_order(body)
+    product = get_product(inventory, order["store"], order["item"])
+    order["order_id"] = str(uuid4())
+    order["total"] = product["price"] * order["quantity"]
+    order["created_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+    # Se aplican las dos escrituras o ninguna.
+    client = inventory.meta.client
+    try:
+        client.transact_write_items(
+            TransactItems=[
+                {
+                    "Update": {
+                        "TableName": inventory.name,
+                        "Key": {"store": order["store"], "item": order["item"]},
+                        "UpdateExpression": "SET #count = #count - :quantity",
+                        "ConditionExpression": "#count >= :quantity",
+                        "ExpressionAttributeNames": {"#count": "count"},
+                        "ExpressionAttributeValues": {":quantity": order["quantity"]},
+                    }
+                },
+                {"Put": {"TableName": orders.name, "Item": order}},
+            ]
+        )
+    except client.exceptions.TransactionCanceledException:
+        raise Conflict("insufficient stock or product being updated")
+    return order
+
+
+def list_orders(orders) -> list[dict]:
+    return sorted(_read_all(orders.scan), key=lambda order: order["created_at"], reverse=True)
 
 
 # DynamoDB devuelve como máximo 1 MB por llamada; LastEvaluatedKey indica que hay más.
