@@ -82,3 +82,32 @@ def test_get_product(inventory):
 def test_get_missing_product(inventory):
     with pytest.raises(catalog.NotFound):
         catalog.get_product(inventory, "madrid", "tablet")
+
+
+def test_create_product(inventory):
+    catalog.create_product(inventory, {**PRODUCT, "store": "rome"})
+    assert catalog.get_product(inventory, "rome", "webcam")["price"] == Decimal("49.9")
+
+
+def test_create_duplicate_keeps_the_original(inventory):
+    with pytest.raises(catalog.Conflict):
+        catalog.create_product(inventory, {**PRODUCT, "count": 99})
+    assert catalog.get_product(inventory, "madrid", "webcam")["count"] == 5
+
+
+def test_update_changes_only_sent_fields(inventory):
+    updated = catalog.update_product(inventory, "madrid", "webcam", {"count": 8})
+    assert updated == {**PRODUCT, "count": 8, "price": Decimal("49.9")}
+
+
+def test_update_missing_product_does_not_create_it(inventory):
+    with pytest.raises(catalog.NotFound):
+        catalog.update_product(inventory, "madrid", "tablet", {"count": 8})
+    with pytest.raises(catalog.NotFound):
+        catalog.get_product(inventory, "madrid", "tablet")
+
+
+def test_delete_product(inventory):
+    catalog.delete_product(inventory, "madrid", "webcam")
+    with pytest.raises(catalog.NotFound):
+        catalog.delete_product(inventory, "madrid", "webcam")

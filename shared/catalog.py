@@ -1,6 +1,6 @@
 from decimal import Decimal
 
-from boto3.dynamodb.conditions import Key
+from boto3.dynamodb.conditions import Attr, Key
 
 PRICES = {
     "laptop": Decimal("900"),
@@ -77,6 +77,39 @@ def get_product(table, store: str, item: str) -> dict:
     if not product:
         raise NotFound("product not found")
     return product
+
+
+def create_product(table, body: dict) -> dict:
+    product = validate_new_product(body)
+    try:
+        table.put_item(Item=product, ConditionExpression=Attr("store").not_exists())
+    except table.meta.client.exceptions.ConditionalCheckFailedException:
+        raise Conflict("product already exists")
+    return product
+
+
+def update_product(table, store: str, item: str, body: dict) -> dict:
+    changes = validate_patch(body)
+    try:
+        response = table.update_item(
+            Key={"store": store, "item": item},
+            # "count" es palabra reservada en DynamoDB: los alias "#" evitan el conflicto.
+            UpdateExpression="SET " + ", ".join(f"#{field} = :{field}" for field in changes),
+            ExpressionAttributeNames={f"#{field}": field for field in changes},
+            ExpressionAttributeValues={f":{field}": value for field, value in changes.items()},
+            ConditionExpression=Attr("store").exists(),
+            ReturnValues="ALL_NEW",
+        )
+    except table.meta.client.exceptions.ConditionalCheckFailedException:
+        raise NotFound("product not found")
+    return response["Attributes"]
+
+
+def delete_product(table, store: str, item: str) -> dict:
+    response = table.delete_item(Key={"store": store, "item": item}, ReturnValues="ALL_OLD")
+    if "Attributes" not in response:
+        raise NotFound("product not found")
+    return response["Attributes"]
 
 
 # DynamoDB devuelve como máximo 1 MB por llamada; LastEvaluatedKey indica que hay más.
