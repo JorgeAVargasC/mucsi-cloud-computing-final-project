@@ -51,3 +51,14 @@ def allow_invoke(function: str, statement_id: str, principal: str, source_arn: s
         )
     except client.exceptions.ResourceConflictException:
         pass
+
+
+def ensure_stream_trigger(function: str, stream_arn: str) -> None:
+    current = client.list_event_source_mappings(FunctionName=function, EventSourceArn=stream_arn)
+    if not current["EventSourceMappings"]:
+        client.create_event_source_mapping(
+            FunctionName=function,
+            EventSourceArn=stream_arn,
+            StartingPosition="TRIM_HORIZON",
+            MaximumRetryAttempts=3,
+        )

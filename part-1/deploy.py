@@ -8,7 +8,7 @@ from infra import apigateway, dynamodb, lambdas, sns
 
 
 def main() -> None:
-    dynamodb.ensure_table(config.INVENTORY_TABLE, "store", "item", stream=True)
+    inventory = dynamodb.ensure_table(config.INVENTORY_TABLE, "store", "item", stream=True)
     dynamodb.ensure_table(config.ORDERS_TABLE, "order_id")
     print("DynamoDB tables ready")
 
@@ -24,6 +24,12 @@ def main() -> None:
             "TOPIC_ARN": topic_arn,
         },
     )
+    lambdas.ensure_function(
+        config.NOTIFY_LOW_STOCK_FUNCTION,
+        [config.PART1_BACKEND / "notify_low_stock.py"],
+        {"TOPIC_ARN": topic_arn, "LOW_STOCK_THRESHOLD": str(config.LOW_STOCK_THRESHOLD)},
+    )
+    lambdas.ensure_stream_trigger(config.NOTIFY_LOW_STOCK_FUNCTION, inventory["LatestStreamArn"])
     print("Lambda functions ready")
 
     api = apigateway.ensure_api(config.API_NAME)
