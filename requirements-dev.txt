@@ -1,5 +1,5 @@
 -r requirements.txt
--r part-2/backend/requirements.txt
+-r part2/backend/requirements.txt
 pytest==9.2.0
 requests==2.34.2
 httpx2==2.18.2

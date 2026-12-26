@@ -26,7 +26,7 @@ def main() -> None:
         else:
             print(f"{kind} {name}: found")
     if not delete:
-        print("Nothing was deleted. To delete: python part-2/cleanup.py delete")
+        print("Nothing was deleted. To delete: python part2/cleanup.py delete")
 
 
 def restore_web() -> None:

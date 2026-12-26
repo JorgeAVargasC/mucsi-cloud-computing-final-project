@@ -30,7 +30,7 @@ def main() -> None:
         else:
             print(f"{kind} {name}: found")
     if not delete:
-        print("Nothing was deleted. To delete: python part-1/cleanup.py delete")
+        print("Nothing was deleted. To delete: python part1/cleanup.py delete")
 
 
 if __name__ == "__main__":

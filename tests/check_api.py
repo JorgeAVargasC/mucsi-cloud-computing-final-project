@@ -12,7 +12,7 @@ STORE = "test-store"
 ITEM = "check-item"
 PRODUCT = f"/products/{STORE}/{ITEM}"
 
-api = apigateway.find_api(config.HYBRID_API_NAME if sys.argv[1:] == ["part-2"] else config.API_NAME)
+api = apigateway.find_api(config.HYBRID_API_NAME if sys.argv[1:] == ["part2"] else config.API_NAME)
 if api is None:
     raise SystemExit("API not found: run deploy.py first")
 API_URL = api["ApiEndpoint"]

@@ -9,6 +9,8 @@ Catálogo de productos y gestión de pedidos para varias tiendas, desplegado en 
 | I | API Gateway → Lambda → DynamoDB |
 | II | API Gateway → FastAPI en Docker sobre EC2 (catálogo) y Lambda (pedidos) |
 
+Guía rápida de cada parte: [`part1/README.md`](part1/README.md) y [`part2/README.md`](part2/README.md).
+
 ## Arquitectura
 
 ### Parte I: serverless
@@ -132,8 +134,8 @@ curl -X POST <url-de-la-api>/orders \
 
 | Ruta | Contenido |
 |---|---|
-| `part-1/` | Lambdas, `deploy.py` y `cleanup.py` de la Parte I |
-| `part-2/` | Servicio FastAPI, `Dockerfile`, `deploy.py` y `cleanup.py` de la Parte II |
+| `part1/` | Lambdas, `deploy.py` y `cleanup.py` de la Parte I |
+| `part2/` | Servicio FastAPI, `Dockerfile`, `deploy.py` y `cleanup.py` de la Parte II |
 | `infra/` | Funciones que crean y borran los recursos de AWS |
 | `shared/` | Lógica del catálogo común a las dos partes |
 | `frontend/` | Web |
@@ -171,7 +173,7 @@ El resto de variables ya trae un valor válido. `.env` no se sube al repositorio
 **Parte I**
 
 ```bash
-python part-1/deploy.py
+python part1/deploy.py
 ```
 
 La primera vez, SNS envía un correo de confirmación. Hasta pulsar su enlace no llega ningún aviso.
@@ -179,7 +181,7 @@ La primera vez, SNS envía un correo de confirmación. Hasta pulsar su enlace no
 **Parte II** (necesita la Parte I desplegada)
 
 ```bash
-python part-2/deploy.py
+python part2/deploy.py
 ```
 
 Tarda unos minutos, mientras la EC2 instala Docker y arranca el servicio.
@@ -194,7 +196,7 @@ Los scripts se pueden ejecutar varias veces: reutilizan los recursos que ya exis
 |---|---|
 | `pytest` | Lógica de las Lambdas y del servicio FastAPI, sin usar AWS |
 | `python tests/check_api.py` | API de la Parte I desplegada |
-| `python tests/check_api.py part-2` | API de la Parte II desplegada |
+| `python tests/check_api.py part2` | API de la Parte II desplegada |
 
 **Carga manual de inventario:** subir `data/manual-upload.csv` al bucket `jv-inventory-uploads-<id-de-cuenta>` desde la consola de S3. El stock de `madrid / monitor` pasa a 4 unidades y llega un aviso de stock bajo.
 
@@ -203,10 +205,10 @@ Los scripts se pueden ejecutar varias veces: reutilizan los recursos que ya exis
 Sin argumentos solo se listan los recursos. Con `delete` se borran, junto con sus datos. La Parte II se borra primero.
 
 ```bash
-python part-2/cleanup.py
-python part-2/cleanup.py delete
-python part-1/cleanup.py
-python part-1/cleanup.py delete
+python part2/cleanup.py
+python part2/cleanup.py delete
+python part1/cleanup.py
+python part1/cleanup.py delete
 ```
 
 Al borrar la Parte II, la web vuelve a usar la API de la Parte I. Los registros de CloudWatch no se borran.
@@ -216,8 +218,8 @@ Al borrar la Parte II, la web vuelve a usar la API de la Parte I. Los registros 
 | Síntoma | Solución |
 |---|---|
 | `ExpiredToken` o `InvalidClientTokenId` | Las credenciales cambian en cada sesión del lab: copiar las nuevas en `.env` |
-| La API de la Parte II no responde tras reiniciar el lab | La EC2 cambia de dirección: ejecutar `python part-2/deploy.py` |
-| Un cambio en `part-2/backend/` no se aplica | La EC2 se configura al crearse: ejecutar `python part-2/cleanup.py delete` y desplegar de nuevo |
+| La API de la Parte II no responde tras reiniciar el lab | La EC2 cambia de dirección: ejecutar `python part2/deploy.py` |
+| Un cambio en `part2/backend/` no se aplica | La EC2 se configura al crearse: ejecutar `python part2/cleanup.py delete` y desplegar de nuevo |
 | No llegan correos | Confirmar la suscripción de SNS y revisar la carpeta de spam |
 
 ## Investigación de SNS
@@ -240,7 +242,7 @@ Amazon SNS es un servicio de mensajería *publish/subscribe*: quien publica env�
 
 **Suscripción y confirmación del correo**
 
-1. `part-1/deploy.py` crea el topic y suscribe el correo.
+1. `part1/deploy.py` crea el topic y suscribe el correo.
 2. SNS envía un mensaje con un enlace y la suscripción queda en `PendingConfirmation`. En ese estado no se entrega nada.
 3. La persona destinataria pulsa el enlace, que caduca a los dos días.
 4. Al ejecutar de nuevo el despliegue se muestra `SNS subscription confirmed`. También se puede ver en la consola: SNS → *Topics* → *Subscriptions*.
@@ -291,7 +293,7 @@ Fuentes: [suscripciones por correo](https://docs.aws.amazon.com/sns/latest/dg/sn
 | Docker añade un salto de red: con un límite de 1, el contenedor no recibe las credenciales del rol | Fijar en 2 el límite de saltos del servicio de metadatos (`HttpPutResponseHopLimit`) |
 | Con `HTTP_PROXY`, todas las rutas llegarían a `/` | Reenviar la ruta original con `overwrite:path` |
 | La EC2 aparece como `running` antes de que el servicio esté listo | Esperar a que responda `/health` antes de conectar la API |
-| La EC2 cambia de dirección al reiniciarse | `part-2/deploy.py` actualiza la integración con la dirección nueva |
+| La EC2 cambia de dirección al reiniciarse | `part2/deploy.py` actualiza la integración con la dirección nueva |
 
 ## Seguridad
 
@@ -368,98 +370,98 @@ Capturas principales. El recorrido completo, paso a paso, está en [`docs/screen
 
 **Tablas de DynamoDB activas**
 
-![Tablas de DynamoDB activas](docs/screenshots/part-1/02-dynamodb-tables-active.png)
+![Tablas de DynamoDB activas](docs/screenshots/part1/02-dynamodb-tables-active.png)
 
 **Topic de SNS creado**
 
-![Topic de SNS creado](docs/screenshots/part-1/04-sns-topic-created.png)
+![Topic de SNS creado](docs/screenshots/part1/04-sns-topic-created.png)
 
 **Suscripción de correo confirmada**
 
-![Suscripción de correo confirmada](docs/screenshots/part-1/07-sns-subscription-confirmed.png)
+![Suscripción de correo confirmada](docs/screenshots/part1/07-sns-subscription-confirmed.png)
 
 **Rutas de la API**
 
-![Rutas de la API](docs/screenshots/part-1/14-api-gateway-routes.png)
+![Rutas de la API](docs/screenshots/part1/14-api-gateway-routes.png)
 
 **Las tres funciones Lambda**
 
-![Las tres funciones Lambda](docs/screenshots/part-1/23-lambda-functions-all.png)
+![Las tres funciones Lambda](docs/screenshots/part1/23-lambda-functions-all.png)
 
 **Los 25 productos del CSV en la tabla `inventory`**
 
-![Los 25 productos del CSV en la tabla inventory](docs/screenshots/part-1/26-dynamodb-inventory-items.png)
+![Los 25 productos del CSV en la tabla inventory](docs/screenshots/part1/26-dynamodb-inventory-items.png)
 
 **Web publicada en S3 con el catálogo**
 
-![Web publicada en S3 con el catálogo](docs/screenshots/part-1/33-web-product-catalog.png)
+![Web publicada en S3 con el catálogo](docs/screenshots/part1/33-web-product-catalog.png)
 
 **Pedido creado desde la web**
 
-![Pedido creado desde la web](docs/screenshots/part-1/34-web-order-created.png)
+![Pedido creado desde la web](docs/screenshots/part1/34-web-order-created.png)
 
 **Correo de pedido nuevo**
 
-![Correo de pedido nuevo](docs/screenshots/part-1/16-sns-new-order-email.png)
+![Correo de pedido nuevo](docs/screenshots/part1/16-sns-new-order-email.png)
 
 **Carga manual de un CSV: registro de la Lambda en CloudWatch**
 
-![Carga manual de un CSV: registro de la Lambda en CloudWatch](docs/screenshots/part-1/40-cloudwatch-manual-csv-log.png)
+![Carga manual de un CSV: registro de la Lambda en CloudWatch](docs/screenshots/part1/40-cloudwatch-manual-csv-log.png)
 
 **Correo de stock bajo tras la carga manual**
 
-![Correo de stock bajo tras la carga manual](docs/screenshots/part-1/42-sns-low-stock-after-manual-csv.png)
+![Correo de stock bajo tras la carga manual](docs/screenshots/part1/42-sns-low-stock-after-manual-csv.png)
 
 **Comprobaciones HTTP de la API**
 
-![Comprobaciones HTTP de la API](docs/screenshots/part-1/43-http-checks-passed.png)
+![Comprobaciones HTTP de la API](docs/screenshots/part1/43-http-checks-passed.png)
 
 ### Capturas de la Parte II
 
 **Imagen Docker creada y contenedor en local**
 
-![Imagen Docker creada y contenedor en local](docs/screenshots/part-2/03-docker-build-and-run.png)
+![Imagen Docker creada y contenedor en local](docs/screenshots/part2/03-docker-build-and-run.png)
 
 **Instancia EC2 en ejecución y regla de entrada**
 
-![Instancia EC2 en ejecución y regla de entrada](docs/screenshots/part-2/07-ec2-instance-running.png)
+![Instancia EC2 en ejecución y regla de entrada](docs/screenshots/part2/07-ec2-instance-running.png)
 
 **El contenedor de la EC2 responde con el catálogo**
 
-![El contenedor de la EC2 responde con el catálogo](docs/screenshots/part-2/08-curl-ec2-products.png)
+![El contenedor de la EC2 responde con el catálogo](docs/screenshots/part2/08-curl-ec2-products.png)
 
 **Despliegue completo**
 
-![Despliegue completo](docs/screenshots/part-2/09-deploy-hybrid-api.png)
+![Despliegue completo](docs/screenshots/part2/09-deploy-hybrid-api.png)
 
 **Pedidos: integración con Lambda**
 
-![Pedidos: integración con Lambda](docs/screenshots/part-2/12-api-gateway-orders-lambda.png)
+![Pedidos: integración con Lambda](docs/screenshots/part2/12-api-gateway-orders-lambda.png)
 
 **Catálogo: integración con la EC2**
 
-![Catálogo: integración con la EC2](docs/screenshots/part-2/13-api-gateway-products-ec2.png)
+![Catálogo: integración con la EC2](docs/screenshots/part2/13-api-gateway-products-ec2.png)
 
 **Stage `$default` e Invoke URL de la API híbrida**
 
-![Stage $default e Invoke URL de la API híbrida](docs/screenshots/part-2/14-api-gateway-default-stage.png)
+![Stage $default e Invoke URL de la API híbrida](docs/screenshots/part2/14-api-gateway-default-stage.png)
 
 **Web conectada a la API híbrida**
 
-![Web conectada a la API híbrida](docs/screenshots/part-2/15-web-hybrid-api.png)
+![Web conectada a la API híbrida](docs/screenshots/part2/15-web-hybrid-api.png)
 
 **Catálogo filtrado por tienda**
 
-![Catálogo filtrado por tienda](docs/screenshots/part-2/16-web-filtered-by-store.png)
+![Catálogo filtrado por tienda](docs/screenshots/part2/16-web-filtered-by-store.png)
 
 **Pedidos creados desde la web**
 
-![Pedidos creados desde la web](docs/screenshots/part-2/17-web-order-hybrid-api.png)
+![Pedidos creados desde la web](docs/screenshots/part2/17-web-order-hybrid-api.png)
 
 **Correos de esos pedidos**
 
-![Correos de esos pedidos](docs/screenshots/part-2/18-sns-new-order-emails.png)
+![Correos de esos pedidos](docs/screenshots/part2/18-sns-new-order-emails.png)
 
 **Comprobaciones HTTP de la API**
 
-![Comprobaciones HTTP de la API](docs/screenshots/part-2/10-http-checks-passed.png)
+![Comprobaciones HTTP de la API](docs/screenshots/part2/10-http-checks-passed.png)

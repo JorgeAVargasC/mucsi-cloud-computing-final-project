@@ -9,7 +9,7 @@ from infra import apigateway, dynamodb, ec2, lambdas, s3
 
 def main() -> None:
     if not dynamodb.table_exists(config.INVENTORY_TABLE):
-        raise SystemExit("Inventory table not found: run part-1/deploy.py first")
+        raise SystemExit("Inventory table not found: run part1/deploy.py first")
 
     group_id = ec2.ensure_security_group(config.CATALOG_SECURITY_GROUP, config.CATALOG_PORT)
     script = ec2.docker_script(

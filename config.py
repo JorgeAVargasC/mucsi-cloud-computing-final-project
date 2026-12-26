@@ -67,7 +67,7 @@ WEB_URL = f"http://{WEB_BUCKET}.s3-website-{REGION}.amazonaws.com"
 DATA_CSV = ROOT / "data" / "inventory.csv"
 FRONTEND_DIR = ROOT / "frontend"
 SHARED_DIR = ROOT / "shared"
-PART1_BACKEND = ROOT / "part-1" / "backend"
-PART2_BACKEND = ROOT / "part-2" / "backend"
+PART1_BACKEND = ROOT / "part1" / "backend"
+PART2_BACKEND = ROOT / "part2" / "backend"
 
 TAGS = {"project": PREFIX}
