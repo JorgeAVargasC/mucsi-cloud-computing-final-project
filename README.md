@@ -292,3 +292,99 @@ Fuentes: [suscripciones por correo](https://docs.aws.amazon.com/sns/latest/dg/sn
 | Con `HTTP_PROXY`, todas las rutas llegarían a `/` | Reenviar la ruta original con `overwrite:path` |
 | La EC2 aparece como `running` antes de que el servicio esté listo | Esperar a que responda `/health` antes de conectar la API |
 | La EC2 cambia de dirección al reiniciarse | `part-2/deploy.py` actualiza la integración con la dirección nueva |
+
+## Evidencias
+
+Capturas principales. El recorrido completo, paso a paso, está en [`docs/screenshots/`](docs/screenshots/).
+
+### Capturas de la Parte I
+
+**Tablas de DynamoDB activas**
+
+![Tablas de DynamoDB activas](docs/screenshots/part-1/02-dynamodb-tables-active.png)
+
+**Topic de SNS creado**
+
+![Topic de SNS creado](docs/screenshots/part-1/04-sns-topic-created.png)
+
+**Suscripción de correo confirmada**
+
+![Suscripción de correo confirmada](docs/screenshots/part-1/07-sns-subscription-confirmed.png)
+
+**Rutas de la API**
+
+![Rutas de la API](docs/screenshots/part-1/14-api-gateway-routes.png)
+
+**Las tres funciones Lambda**
+
+![Las tres funciones Lambda](docs/screenshots/part-1/23-lambda-functions-all.png)
+
+**Los 25 productos del CSV en la tabla `inventory`**
+
+![Los 25 productos del CSV en la tabla inventory](docs/screenshots/part-1/26-dynamodb-inventory-items.png)
+
+**Web publicada en S3 con el catálogo**
+
+![Web publicada en S3 con el catálogo](docs/screenshots/part-1/33-web-product-catalog.png)
+
+**Pedido creado desde la web**
+
+![Pedido creado desde la web](docs/screenshots/part-1/34-web-order-created.png)
+
+**Correo de pedido nuevo**
+
+![Correo de pedido nuevo](docs/screenshots/part-1/16-sns-new-order-email.png)
+
+**Carga manual de un CSV: registro de la Lambda en CloudWatch**
+
+![Carga manual de un CSV: registro de la Lambda en CloudWatch](docs/screenshots/part-1/40-cloudwatch-manual-csv-log.png)
+
+**Correo de stock bajo tras la carga manual**
+
+![Correo de stock bajo tras la carga manual](docs/screenshots/part-1/42-sns-low-stock-after-manual-csv.png)
+
+**Comprobaciones HTTP de la API**
+
+![Comprobaciones HTTP de la API](docs/screenshots/part-1/43-http-checks-passed.png)
+
+### Capturas de la Parte II
+
+**Imagen Docker creada y contenedor en local**
+
+![Imagen Docker creada y contenedor en local](docs/screenshots/part-2/03-docker-build-and-run.png)
+
+**Instancia EC2 en ejecución y regla de entrada**
+
+![Instancia EC2 en ejecución y regla de entrada](docs/screenshots/part-2/07-ec2-instance-running.png)
+
+**El contenedor de la EC2 responde con el catálogo**
+
+![El contenedor de la EC2 responde con el catálogo](docs/screenshots/part-2/08-curl-ec2-products.png)
+
+**Despliegue completo**
+
+![Despliegue completo](docs/screenshots/part-2/09-deploy-hybrid-api.png)
+
+**Pedidos: integración con Lambda**
+
+![Pedidos: integración con Lambda](docs/screenshots/part-2/12-api-gateway-orders-lambda.png)
+
+**Catálogo: integración con la EC2**
+
+![Catálogo: integración con la EC2](docs/screenshots/part-2/13-api-gateway-products-ec2.png)
+
+**Web conectada a la API híbrida**
+
+![Web conectada a la API híbrida](docs/screenshots/part-2/14-web-hybrid-api.png)
+
+**Pedidos creados desde la web**
+
+![Pedidos creados desde la web](docs/screenshots/part-2/15-web-order-hybrid-api.png)
+
+**Correos de esos pedidos**
+
+![Correos de esos pedidos](docs/screenshots/part-2/16-sns-new-order-emails.png)
+
+**Comprobaciones HTTP de la API**
+
+![Comprobaciones HTTP de la API](docs/screenshots/part-2/10-http-checks-passed.png)
