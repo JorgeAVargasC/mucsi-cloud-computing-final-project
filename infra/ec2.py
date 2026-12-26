@@ -65,7 +65,7 @@ def create_instance(name: str, group_id: str, script: str) -> dict:
         SecurityGroupIds=[group_id],
         IamInstanceProfile={"Name": config.INSTANCE_PROFILE},
         UserData=script,
-        # Docker añade un salto de red: con el límite por defecto, el contenedor no recibe las credenciales del rol.
+        # Docker añade un salto de red: con un límite de 1, el contenedor no recibe las credenciales del rol.
         MetadataOptions={"HttpTokens": "required", "HttpPutResponseHopLimit": 2},
         TagSpecifications=[{"ResourceType": "instance", "Tags": tags(name)}],
     )["Instances"][0]

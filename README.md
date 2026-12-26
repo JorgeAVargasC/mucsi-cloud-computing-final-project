@@ -219,3 +219,76 @@ Al borrar la Parte II, la web vuelve a usar la API de la Parte I. Los registros 
 | La API de la Parte II no responde tras reiniciar el lab | La EC2 cambia de dirección: ejecutar `python part-2/deploy.py` |
 | Un cambio en `part-2/backend/` no se aplica | La EC2 se configura al crearse: ejecutar `python part-2/cleanup.py delete` y desplegar de nuevo |
 | No llegan correos | Confirmar la suscripción de SNS y revisar la carpeta de spam |
+
+## Investigación de SNS
+
+Amazon SNS es un servicio de mensajería *publish/subscribe*: quien publica envía el mensaje a un *topic* y SNS lo reparte a todas sus suscripciones. Quien publica no necesita saber quién lo recibe.
+
+| Concepto | Qué es | En este proyecto |
+|---|---|---|
+| Topic | Canal al que se publican los mensajes | Uno, `jv-inventory-alerts` |
+| Suscripción | Destino de los mensajes: correo, SMS, HTTP/S, SQS o Lambda | Un correo, `ALERT_EMAIL` |
+| Publicación | Envío de un mensaje al topic | La hacen dos Lambdas |
+| Política de acceso | Quién puede publicar y suscribirse | La de por defecto: solo la cuenta propietaria. Las Lambdas usan los permisos de `LabRole` |
+
+**Avisos que se envían**
+
+| Asunto | Lambda que publica | Cuándo |
+|---|---|---|
+| `New order` | `manage-inventory-api` | Se registra un pedido |
+| `Low stock` | `notify-low-stock` | Se crea o modifica un producto y quedan menos de 10 unidades |
+
+**Suscripción y confirmación del correo**
+
+1. `part-1/deploy.py` crea el topic y suscribe el correo.
+2. SNS envía un mensaje con un enlace y la suscripción queda en `PendingConfirmation`. En ese estado no se entrega nada.
+3. La persona destinataria pulsa el enlace, que caduca a los dos días.
+4. Al ejecutar de nuevo el despliegue se muestra `SNS subscription confirmed`. También se puede ver en la consola: SNS → *Topics* → *Subscriptions*.
+
+La confirmación evita que alguien suscriba un correo ajeno sin permiso.
+
+**Entrega asíncrona**
+
+- `publish` termina cuando SNS acepta el mensaje, no cuando llega el correo.
+- Si el servidor de correo falla, SNS lo intenta hasta 50 veces durante unas 6 horas. Después descarta el mensaje, salvo que la suscripción tenga una cola de mensajes fallidos (*dead-letter queue*).
+- Algún mensaje puede llegar repetido o en otro orden.
+- El pedido se guarda antes de publicar el aviso. Si SNS falla, el pedido sigue siendo válido y el error queda en CloudWatch.
+
+**Limitaciones:** todas las suscripciones de un topic reciben los mismos mensajes, salvo que se definan filtros, y los correos son de texto plano. Para escribir a cada cliente con un diseño propio sería más adecuado Amazon SES.
+
+Fuentes: [suscripciones por correo](https://docs.aws.amazon.com/sns/latest/dg/sns-email-notifications.html), [caducidad del enlace](https://docs.aws.amazon.com/sns/latest/api/API_Subscribe.html), [reintentos de entrega](https://docs.aws.amazon.com/sns/latest/dg/sns-message-delivery-retries.html) y [preguntas frecuentes](https://aws.amazon.com/sns/faqs/).
+
+## Decisiones técnicas
+
+| Decisión | Motivo |
+|---|---|
+| Pedido y descuento de stock en una transacción de DynamoDB | Se guardan los dos cambios o ninguno. La condición `count >= quantity` impide el stock negativo aunque lleguen dos pedidos a la vez |
+| Alta de producto con escritura condicional | Detecta el duplicado en la misma operación, sin leer antes |
+| Aviso de stock bajo desde DynamoDB Streams | Funciona con cualquier cambio: API, CSV o EC2 |
+| `shared/catalog.py` común a Lambda y FastAPI | Las dos partes validan y responden igual sin duplicar código |
+| Validaciones con funciones propias | Las Lambdas no necesitan paquetes externos y se despliegan igual desde cualquier sistema operativo |
+| Dos API de API Gateway | Las dos arquitecturas se pueden probar y comparar a la vez |
+| Nombres fijos definidos en `config.py` | El despliegue reutiliza lo que ya existe y la limpieza borra solo lo que pertenece al proyecto |
+| Tablas en modo `PAY_PER_REQUEST` | Se paga por uso, sin reservar capacidad |
+
+**Precios.** El CSV no incluye precios. Se asigna uno fijo por tipo de producto, igual en todas las tiendas, y se puede cambiar desde la web.
+
+| Producto | Precio (€) | Producto | Precio (€) |
+|---|---|---|---|
+| `laptop` | 900 | `webcam` | 50 |
+| `tablet` | 300 | `keyboard` | 45 |
+| `monitor` | 180 | `speakers` | 40 |
+| `headphones` | 60 | `usb_hub` | 25 |
+| Cualquier otro | 10 | `mouse` | 20 |
+
+## Incidencias y puntos delicados
+
+| Situación | Solución |
+|---|---|
+| `count` es una palabra reservada en DynamoDB | Usar un alias (`#count`) en las expresiones |
+| DynamoDB devuelve los números como `Decimal`, que no se pueden convertir a JSON | Pasarlos a `int` o `float` antes de responder |
+| El navegador bloquea la API si el origen no coincide exactamente (CORS) | Permitir solo la URL de la web, con `http://`, porque S3 no la sirve por HTTPS |
+| Docker añade un salto de red: con un límite de 1, el contenedor no recibe las credenciales del rol | Fijar en 2 el límite de saltos del servicio de metadatos (`HttpPutResponseHopLimit`) |
+| Con `HTTP_PROXY`, todas las rutas llegarían a `/` | Reenviar la ruta original con `overwrite:path` |
+| La EC2 aparece como `running` antes de que el servicio esté listo | Esperar a que responda `/health` antes de conectar la API |
+| La EC2 cambia de dirección al reiniciarse | `part-2/deploy.py` actualiza la integración con la dirección nueva |
