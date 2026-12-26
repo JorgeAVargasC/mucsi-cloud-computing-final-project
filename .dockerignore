@@ -1,0 +1,4 @@
+*
+!shared/catalog.py
+!part-2/backend
+**/__pycache__
