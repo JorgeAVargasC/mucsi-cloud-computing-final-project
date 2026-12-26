@@ -43,6 +43,27 @@ def connect_lambda(api_id: str, function_arn: str, routes: list[str]) -> None:
     )
 
 
+def connect_http(api_id: str, url: str, headers: dict, routes: list[str]) -> None:
+    settings = {
+        "IntegrationType": "HTTP_PROXY",
+        "IntegrationMethod": "ANY",
+        "IntegrationUri": url,
+        "PayloadFormatVersion": "1.0",
+        # Sin overwrite:path, todas las rutas llegarían a "/".
+        "RequestParameters": {
+            "overwrite:path": "$request.path",
+            **{f"overwrite:header.{name}": value for name, value in headers.items()},
+        },
+    }
+    integrations = client.get_integrations(ApiId=api_id, MaxResults="100")["Items"]
+    integration = next((i for i in integrations if i["IntegrationType"] == "HTTP_PROXY"), None)
+    if integration:
+        client.update_integration(ApiId=api_id, IntegrationId=integration["IntegrationId"], **settings)
+    else:
+        integration = client.create_integration(ApiId=api_id, **settings)
+    ensure_routes(api_id, integration["IntegrationId"], routes)
+
+
 def ensure_routes(api_id: str, integration_id: str, routes: list[str]) -> None:
     existing = {route["RouteKey"] for route in client.get_routes(ApiId=api_id, MaxResults="100")["Items"]}
     for route in routes:

@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import config
-from infra import dynamodb, ec2
+from infra import apigateway, dynamodb, ec2, lambdas, s3
 
 
 def main() -> None:
@@ -32,6 +32,18 @@ def main() -> None:
     print("Waiting for the catalog service...")
     ec2.wait_until_healthy(catalog_url)
     print("Catalog service ready")
+
+    api = apigateway.ensure_api(config.HYBRID_API_NAME)
+    apigateway.connect_http(
+        api["ApiId"], catalog_url, {"x-origin-secret": config.ORIGIN_SECRET}, config.CATALOG_ROUTES
+    )
+    apigateway.connect_lambda(
+        api["ApiId"], lambdas.function_arn(config.MANAGE_INVENTORY_FUNCTION), config.ORDER_ROUTES
+    )
+    print(f"API: {api['ApiEndpoint']}")
+
+    s3.publish_web(config.WEB_BUCKET, api["ApiEndpoint"])
+    print(f"Web: {config.WEB_URL}")
 
 
 if __name__ == "__main__":

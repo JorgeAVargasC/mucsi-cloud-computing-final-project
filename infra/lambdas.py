@@ -62,6 +62,10 @@ def ensure_stream_trigger(function: str, stream_arn: str) -> None:
         )
 
 
+def function_arn(name: str) -> str:
+    return f"arn:aws:lambda:{config.REGION}:{config.ACCOUNT_ID}:function:{name}"
+
+
 def function_exists(name: str) -> bool:
     try:
         client.get_function(FunctionName=name)
