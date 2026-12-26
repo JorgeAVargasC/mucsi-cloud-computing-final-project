@@ -44,6 +44,10 @@ NOTIFY_LOW_STOCK_FUNCTION = f"{PREFIX}-notify-low-stock"
 API_NAME = f"{PREFIX}-api"
 HYBRID_API_NAME = f"{PREFIX}-api-hybrid"
 
+CATALOG_INSTANCE = f"{PREFIX}-catalog"
+CATALOG_SECURITY_GROUP = f"{PREFIX}-catalog"
+CATALOG_PORT = 8000
+
 CATALOG_ROUTES = [
     "GET /health",
     "GET /stores",
