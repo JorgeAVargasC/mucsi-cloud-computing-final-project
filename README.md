@@ -9,6 +9,125 @@ Catálogo de productos y gestión de pedidos para varias tiendas, desplegado en 
 | I | API Gateway → Lambda → DynamoDB |
 | II | API Gateway → FastAPI en Docker sobre EC2 (catálogo) y Lambda (pedidos) |
 
+## Arquitectura
+
+### Parte I: serverless
+
+```mermaid
+flowchart LR
+    user([Navegador]) -->|HTTP| web[S3<br/>web estática]
+    user -->|HTTPS| api[API Gateway<br/>9 rutas]
+    api --> manage[Lambda<br/>manage-inventory-api]
+    manage --> inventory[(DynamoDB<br/>inventory)]
+    manage --> orders[(DynamoDB<br/>orders)]
+    manage -->|pedido nuevo| topic{{SNS<br/>alerts}}
+    csv([Archivo CSV]) --> uploads[S3<br/>uploads]
+    uploads -->|evento| load[Lambda<br/>load-inventory]
+    load --> inventory
+    inventory -->|stream| notify[Lambda<br/>notify-low-stock]
+    notify -->|stock bajo| topic
+    topic --> email([Correo])
+```
+
+| Lambda | Se ejecuta cuando | Qué hace |
+|---|---|---|
+| `manage-inventory-api` | Llega una petición a la API | Atiende las 9 rutas y avisa de cada pedido |
+| `load-inventory` | Se sube un CSV al bucket `uploads` | Guarda los productos en la tabla `inventory` |
+| `notify-low-stock` | Cambia un producto en `inventory` | Avisa si quedan menos de 10 unidades (`LOW_STOCK_THRESHOLD`) |
+
+### Parte II: híbrida
+
+```mermaid
+flowchart LR
+    user([Navegador]) -->|HTTP| web[S3<br/>web estática]
+    user -->|HTTPS| api[API Gateway<br/>9 rutas]
+    api -->|catálogo: HTTP +<br/>cabecera secreta| service
+    subgraph ec2[EC2]
+        service[Docker<br/>FastAPI + Uvicorn]
+    end
+    api -->|pedidos| manage[Lambda<br/>manage-inventory-api]
+    service --> inventory[(DynamoDB<br/>inventory)]
+    manage --> inventory
+    manage --> orders[(DynamoDB<br/>orders)]
+    manage -->|pedido nuevo| topic{{SNS<br/>alerts}}
+    inventory -->|stream| notify[Lambda<br/>notify-low-stock]
+    notify -->|stock bajo| topic
+    topic --> email([Correo])
+```
+
+- El catálogo (`/health`, `/stores` y `/products`) pasa a la EC2. Los pedidos (`/orders`) siguen en la Lambda.
+- Las tablas, los avisos, la web y la carga de CSV son los de la Parte I.
+- El stock bajo se detecta igual en las dos partes, porque el aviso parte de la tabla y no de quien la modifica.
+
+## Modelo de datos
+
+**Tabla `inventory`**
+
+| Campo | Tipo | Clave |
+|---|---|---|
+| `store` | texto | partición |
+| `item` | texto | ordenación |
+| `count` | número entero | |
+| `price` | número | |
+
+**Tabla `orders`**
+
+| Campo | Tipo | Clave |
+|---|---|---|
+| `order_id` | texto (UUID) | partición |
+| `store` | texto | |
+| `item` | texto | |
+| `quantity` | número entero | |
+| `total` | número | |
+| `created_at` | texto (fecha ISO 8601, UTC) | |
+
+- La clave `store` + `item` identifica cada producto de cada tienda y permite leer una tienda sin recorrer toda la tabla.
+- El total se calcula con el precio del momento del pedido, por lo que no cambia si el precio cambia después.
+
+## API
+
+Las rutas y las respuestas son iguales en las dos partes.
+
+| Ruta | Cuerpo | Éxito | Errores |
+|---|---|---|---|
+| `GET /health` | | 200 | |
+| `GET /stores` | | 200 | |
+| `GET /products` | | 200 | |
+| `GET /products?store=madrid` | | 200 | |
+| `GET /products/{store}/{item}` | | 200 | 404 |
+| `POST /products` | `store`, `item`, `count`, `price` | 201 | 400, 409 |
+| `PATCH /products/{store}/{item}` | `count`, `price` o los dos | 200 | 400, 404 |
+| `DELETE /products/{store}/{item}` | | 200 | 404 |
+| `GET /orders` | | 200 | |
+| `POST /orders` | `store`, `item`, `quantity` | 201 | 400, 404, 409 |
+
+| Error | Significado |
+|---|---|
+| 400 | Faltan datos o no son válidos |
+| 404 | El producto no existe |
+| 409 | El producto ya existe o no hay stock suficiente |
+
+Todos estos errores tienen el mismo formato: `{"error": "product not found"}`.
+
+**Ejemplo:** crear un pedido.
+
+```bash
+curl -X POST <url-de-la-api>/orders \
+  -H "Content-Type: application/json" \
+  -d '{"store": "madrid", "item": "laptop", "quantity": 2}'
+```
+
+```json
+{
+  "store": "madrid",
+  "item": "laptop",
+  "quantity": 2,
+  "order_id": "089c8c21-4a83-4464-a0d2-b1505eb8b228",
+  "total": 1800,
+  "created_at": "2026-12-26T13:56:05+00:00"
+}
+```
+
 ## Estructura
 
 | Ruta | Contenido |
