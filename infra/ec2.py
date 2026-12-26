@@ -110,5 +110,16 @@ def wait_until_healthy(url: str) -> None:
     raise SystemExit(f"{url} is not responding")
 
 
+def delete_instance(name: str) -> None:
+    instance_id = find_instance(name)["InstanceId"]
+    client.terminate_instances(InstanceIds=[instance_id])
+    # El grupo de seguridad no se puede borrar mientras la instancia lo use.
+    client.get_waiter("instance_terminated").wait(InstanceIds=[instance_id])
+
+
+def delete_security_group(name: str) -> None:
+    client.delete_security_group(GroupId=find_security_group(name))
+
+
 def tags(name: str) -> list[dict]:
     return [{"Key": key, "Value": value} for key, value in {**config.TAGS, "Name": name}.items()]
