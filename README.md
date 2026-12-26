@@ -293,6 +293,73 @@ Fuentes: [suscripciones por correo](https://docs.aws.amazon.com/sns/latest/dg/sn
 | La EC2 aparece como `running` antes de que el servicio esté listo | Esperar a que responda `/health` antes de conectar la API |
 | La EC2 cambia de dirección al reiniciarse | `part-2/deploy.py` actualiza la integración con la dirección nueva |
 
+## Seguridad
+
+| Aspecto | Qué se hace | Limitación |
+|---|---|---|
+| Credenciales de AWS | Temporales y solo en `.env`, fuera del repositorio. Las Lambdas y la EC2 usan `LabRole` | `LabRole` tiene más permisos de los necesarios. En producción, cada función tendría su propio rol |
+| Web pública en S3 | Solo permite leer. No contiene claves ni datos personales | Sin HTTPS |
+| CORS | Solo se admite el origen de la web | Limita a los navegadores, no a otros clientes como `curl` |
+| Rutas de escritura | Validan los datos | No piden usuario: cualquiera con la URL puede modificar el inventario. En producción se añadiría un autorizador JWT, por ejemplo con Amazon Cognito |
+| Puerto 8000 de la EC2 | El servicio rechaza con 403 las peticiones sin la cabecera secreta que añade API Gateway | El puerto está abierto a Internet |
+| Contenedor | Se ejecuta con un usuario sin privilegios | La imagen hay que reconstruirla para recibir parches |
+
+Como las rutas de escritura quedan abiertas, los recursos se borran al terminar la práctica.
+
+### HTTP y HTTPS
+
+| Tramo | Protocolo |
+|---|---|
+| Navegador → web en S3 | HTTP |
+| Navegador → API Gateway | HTTPS |
+| API Gateway → Lambda | HTTPS |
+| API Gateway → EC2 (Parte II) | HTTP |
+
+- El *website endpoint* de S3 [no admite HTTPS](https://docs.aws.amazon.com/AmazonS3/latest/userguide/WebsiteEndpoints.html). Alguien en la misma red podría leer o alterar la página antes de que llegue al navegador. Se resuelve sirviendo la web con CloudFront.
+- Entre API Gateway y la EC2, los datos y la cabecera secreta viajan sin cifrar. Es una simplificación docente, no apta para producción.
+
+### Mejora para producción: ALB privado y VPC Link
+
+```mermaid
+flowchart LR
+    user([Navegador]) -->|HTTPS| api[API Gateway]
+    api --> link[VPC Link]
+    subgraph vpc[VPC: subredes privadas]
+        link --> alb[ALB privado]
+        alb --> ec2a[EC2<br/>zona A]
+        alb --> ec2b[EC2<br/>zona B]
+    end
+    api --> manage[Lambda<br/>pedidos]
+```
+
+| Pieza | Qué aporta |
+|---|---|
+| VPC Link | [Conecta API Gateway con recursos privados](https://docs.aws.amazon.com/apigateway/latest/developerguide/http-api-develop-integrations-private.html) de la VPC. La EC2 deja de necesitar una dirección pública y la cabecera secreta |
+| ALB privado | Reparte el tráfico, retira las instancias que no responden a `/health` y ofrece una dirección fija |
+| Dos o más EC2 en zonas distintas | El catálogo sigue disponible si falla una instancia o una zona |
+| Grupos de seguridad | La EC2 solo acepta tráfico del ALB, y el ALB solo del VPC Link |
+
+No se implementa porque añade el coste fijo del balanceador y más recursos de red que los que pide la práctica.
+
+## Comparativa de las dos arquitecturas
+
+| | Parte I: Lambda | Parte II: EC2 + Lambda |
+|---|---|---|
+| Coste fijo | Ninguno en cómputo | Unos 11 USD al mes: instancia `t3.micro` y dirección IP pública, sin contar el disco |
+| Coste por uso | Unos 0,6 USD por millón de peticiones | El catálogo no añade coste por petición en la EC2 |
+| Escalado | Automático | Manual: hay una sola instancia |
+| Fallos | AWS repone la capacidad | Si la instancia cae, el catálogo deja de funcionar y los pedidos siguen |
+| Mantenimiento | Solo el código | Código, sistema operativo, Docker e imagen |
+| Despliegue | Segundos | Minutos. Un cambio en el código exige recrear la instancia |
+| Dependencias | Ninguna fuera del entorno de Lambda | FastAPI, Uvicorn, Docker y `boto3`, con versiones fijadas |
+| Primera petición | Más lenta tras un rato sin uso (*cold start*) | Sin espera: el servicio está siempre en marcha |
+| Portabilidad | Ligada a Lambda | El contenedor funciona en cualquier máquina con Docker |
+| Learner Lab | Solo hay que renovar las credenciales | Además, la EC2 cambia de dirección al reiniciarse y hay que volver a desplegar |
+
+*Precios de `us-east-1`, sin capa gratuita, según las tarifas de [Lambda](https://aws.amazon.com/lambda/pricing/), [EC2](https://aws.amazon.com/ec2/instance-types/t3/) y [direcciones IP](https://aws.amazon.com/vpc/pricing/). Para Lambda se suponen 100 ms y 256 MB por petición. API Gateway y DynamoDB cuestan lo mismo en las dos partes.*
+
+**Conclusión.** Para este inventario, con tráfico bajo e irregular, la Parte I es la opción más adecuada: no cuesta nada mientras no se usa, escala sola y no hay servidores que mantener. La Parte II compensa cuando el tráfico es alto y constante, porque el coste fijo de la instancia se reparte entre muchas peticiones, o cuando el servicio necesita conexiones largas, procesos continuos o poder moverse a otro proveedor. A cambio, hay que ocuparse de la red, los parches y la disponibilidad. La versión híbrida también muestra que se puede cambiar el backend de unas rutas sin que la web lo note, porque API Gateway mantiene el mismo contrato.
+
 ## Evidencias
 
 Capturas principales. El recorrido completo, paso a paso, está en [`docs/screenshots/`](docs/screenshots/).
