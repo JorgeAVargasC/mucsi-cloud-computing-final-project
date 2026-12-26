@@ -440,17 +440,25 @@ Capturas principales. El recorrido completo, paso a paso, está en [`docs/screen
 
 ![Catálogo: integración con la EC2](docs/screenshots/part-2/13-api-gateway-products-ec2.png)
 
+**Stage `$default` e Invoke URL de la API híbrida**
+
+![Stage $default e Invoke URL de la API híbrida](docs/screenshots/part-2/14-api-gateway-default-stage.png)
+
 **Web conectada a la API híbrida**
 
-![Web conectada a la API híbrida](docs/screenshots/part-2/14-web-hybrid-api.png)
+![Web conectada a la API híbrida](docs/screenshots/part-2/15-web-hybrid-api.png)
+
+**Catálogo filtrado por tienda**
+
+![Catálogo filtrado por tienda](docs/screenshots/part-2/16-web-filtered-by-store.png)
 
 **Pedidos creados desde la web**
 
-![Pedidos creados desde la web](docs/screenshots/part-2/15-web-order-hybrid-api.png)
+![Pedidos creados desde la web](docs/screenshots/part-2/17-web-order-hybrid-api.png)
 
 **Correos de esos pedidos**
 
-![Correos de esos pedidos](docs/screenshots/part-2/16-sns-new-order-emails.png)
+![Correos de esos pedidos](docs/screenshots/part-2/18-sns-new-order-emails.png)
 
 **Comprobaciones HTTP de la API**
 
